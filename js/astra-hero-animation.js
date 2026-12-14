@@ -36,7 +36,7 @@
     // Chip metrics in the 1200px reference space (desktop renders at 32px tall)
     chip: { height: 22, radius: 2.75, fontSize: 9.6, letterSpacing: 0.3, padX: 11, marker: 5.5, markerGap: 4.1 },
     landscape: {
-      // sparkle: during DISCOVER a few digits along the path glow brighter and blink on/off, each on its own clock
+      // sparkle: a few digits along the path glow brighter and blink on/off throughout the loop, each on its own clock
       sparkle: 0.045, sparkleGlow: 1,
       charSize: 7.4, cell: 6.3, rows: 22, alpha: 0.62, flicker: 0.0035, breathe: 1, avoidDim: 0.18,
       // Curves fitted to the reference landscape artwork (1200 × 340 reference space)
@@ -856,8 +856,7 @@
       }
       /* ---- sparkling digits: a few glyphs along the path glow brighter ---- */
       var SP = cfg.landscape.sparkle;
-      // only during the first (DISCOVER) stage: fade in with the scan, out as the chip leaves for EXPLOIT
-      var spkK = smooth(prog(t, tl.scanStart, tl.scanStart + 0.8)) * (1 - smooth(prog(t, tl.exploitMove0, tl.exploitMove0 + 0.8)));
+      var spkK = 1;                                    // keeps blinking through every stage of the loop
       if (SP > 0 && halo && !revealing && spkK > 0.01) {
         if (!spk || spk.n !== N) {                       // stable pick per layout (hash of index)
           spk = { n: N, idx: [], ph: [], sp: [] };
