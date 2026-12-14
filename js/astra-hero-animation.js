@@ -857,7 +857,7 @@
       /* ---- sparkling digits: a few glyphs along the path glow brighter ---- */
       var SP = cfg.landscape.sparkle;
       var spkK = 1;                                    // keeps blinking through every stage of the loop
-      if (SP > 0 && halo && !revealing && spkK > 0.01) {
+      if (SP > 0 && halo && spkK > 0.01) {
         if (!spk || spk.n !== N) {                       // stable pick per layout (hash of index)
           spk = { n: N, idx: [], ph: [], sp: [] };
           for (i = 0; i < N; i++) {
@@ -875,6 +875,11 @@
           if (pulse <= 0.01) continue;
           var yy3 = gy[i] + (bAmp ? bAmp * Math.sin(wt * 0.9 + gu[i] * 7.5 + gv[i] * 0.6) : 0);
           var ka = Math.min(1, ga[i] / Math.max(0.01, cfg.landscape.alpha));   // respects dimming near text
+          if (revealing) {                               // light up together with the path as the reveal front passes
+            var mr = clamp((front - gu[i] - gj[i] * JIT) / EDGE, 0, 1);
+            if (mr <= 0) continue;
+            ka *= smooth(mr);
+          }
           ctx.globalAlpha = Math.min(1, 1.0 * pulse * ka * SG);
           ctx.drawImage(halo, gx[i] - hw / 2, yy3 - hw / 2, hw, hw);
           ctx.globalAlpha = Math.min(1, pulse * ka);
