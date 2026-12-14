@@ -157,7 +157,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .btn:focus-visible { outline: 2px solid #8fb0ff; outline-offset: 5px; }
 
 /* Flat blue (header CTA) */
-.btn--blue { color: #fff; background: #3d82f8; border-radius: 6px; }
+.btn--blue { color: #fff; background: #3d82f8; border-radius: 0; }
 .btn--blue::after { background: #2a6ef0; }
 .btn--blue:hover::after, .btn--blue:focus-visible::after { opacity: 1; }
 .btn--blue:hover { box-shadow: 0 6px 22px -6px rgba(61, 130, 248, .75); }
