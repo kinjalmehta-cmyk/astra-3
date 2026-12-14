@@ -52,9 +52,9 @@ content, ready to be replaced.
 
 ## Notes
 
-- The hero headline is set in **Season Mix Medium** (weight 500), a commercial typeface.
-  Add the licensed web font as `assets/fonts/season-mix-500.woff2` (and optionally
-  `season-mix-500.woff`); `css/styles.css` already declares it. Until then the
-  headline falls back to Switzer Medium. Other display text still uses the Switzer
-  Light fallback.
+- The hero headline is set in Switzer Regular (400, letter-spacing -0.025em), tuned to
+  match the Season Mix layout: same size, line height, line breaks and line widths.
+- The design uses **Season Mix** (a commercial typeface) for other display text. It is
+  referenced first in `--font-display`; if you have a web licence, add its
+  `@font-face` and it will be picked up. Until then, Switzer Light is used.
 - `prefers-reduced-motion` shows a still frame and disables the intro and reveal motion.
