@@ -13,8 +13,9 @@
     speed: 1.25,
     glow: 1,
     timeline: {
-      intro: 0.6, scan: 2.8, discoverHold: 0.75,
-      toExploit: 1.3, attack: 2.4, exploitHold: 0.85,
+      intro: 0.6, scan: 2.8, discoverHold: 0.45,
+      toExploit: 1.6,   // longer, gentler glide into EXPLOIT (hold shortened by the same amount: loop length unchanged)
+      attack: 2.4, exploitHold: 0.85,
       toValidate: 1.3, verify: 3.4, validateHold: 0.6,
       findingStagger: 0.45, findingTravel: 1.4, fixHold: 1.9,
       reset: 1.4
@@ -82,6 +83,7 @@
   function prog(t, a, b) { return b <= a ? (t >= b ? 1 : 0) : clamp((t - a) / (b - a), 0, 1); }
   function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
   function easeInOut(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function easeInOutSine(x) { return 0.5 - 0.5 * Math.cos(PI * clamp(x, 0, 1)); }
   function easeOut(x) { return 1 - Math.pow(1 - x, 3); }
   function easeOutBack(x) { var c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
   function easeInv(f, y) { var lo = 0, hi = 1; for (var i = 0; i < 30; i++) { var m = (lo + hi) / 2; if (f(m) < y) lo = m; else hi = m; } return (lo + hi) / 2; }
@@ -782,6 +784,22 @@
         }
       }
 
+      /* ---- discover → exploit: a fading trail links the discovery spot to the travelling chip ---- */
+      var trailK = smooth(prog(t, tl.exploitMove0, tl.exploitMove0 + 0.25)) * (1 - smooth(prog(t, tl.exploitMove1, tl.exploitMove1 + 0.7)));
+      if (trailK > 0.01) {
+        var e1 = easeInOutSine(prog(t, tl.exploitMove0, tl.exploitMove1));
+        var cc = { x: (pDisc.x + pExp.x) / 2, y: Math.min(pDisc.y, pExp.y) - 34 * so };
+        var tg = ctx.createLinearGradient(pDisc.x, pDisc.y, pExp.x, pExp.y);
+        tg.addColorStop(0, rgba(colors.discover, 0)); tg.addColorStop(0.35, rgba(colors.discover, 0.5 * trailK));
+        tg.addColorStop(1, rgba(colors.exploit, 0.65 * trailK));
+        ctx.save();
+        ctx.strokeStyle = tg; ctx.lineWidth = Math.max(1, 1.2 * so);
+        ctx.beginPath();
+        for (var si = 0; si <= 24; si++) { var qp = quad(pDisc, cc, pExp, e1 * si / 24); if (si) ctx.lineTo(qp.x, qp.y); else ctx.moveTo(qp.x, qp.y); }
+        ctx.stroke();
+        ctx.restore();
+      }
+
       /* ---- agent chip ---- */
       drawChip(chip);
 
@@ -868,8 +886,8 @@
       var pFix = { x: lastFix.x + cfg.anchors.fixChip.dx * so + mFix.w * 0.2, y: lastFix.y + cfg.anchors.fixChip.dy * so };
       var s = { x: pDisc.x, y: pDisc.y, alpha: 0, scale: 1, from: 'discover', to: 'discover', mixT: 0, pulse: -1, w: mDisc.w, h: mDisc.h, m0: mDisc, m1: mDisc, lab0: L.discover, lab1: L.discover, labT: 0 };
 
-      function move(a, b, p, lift) {
-        var e = easeInOut(p), c = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - lift };
+      function move(a, b, p, lift, ease) {
+        var e = (ease || easeInOut)(p), c = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - lift };
         var q = quad(a, c, b, e); s.x = q.x; s.y = q.y;
       }
       if (t >= tl.discoverAt) {
@@ -879,9 +897,9 @@
       }
       if (t >= tl.exploitMove0) {
         var p1 = prog(t, tl.exploitMove0, tl.exploitMove1);
-        move(pDisc, pExp, p1, 34 * so);
+        move(pDisc, pExp, p1, 34 * so, easeInOutSine);
         s.from = 'discover'; s.to = 'exploit'; s.mixT = smooth(p1);
-        s.m0 = mDisc; s.m1 = mExp; s.lab0 = L.discover; s.lab1 = L.exploit; s.labT = smooth((p1 - 0.35) / 0.3);
+        s.m0 = mDisc; s.m1 = mExp; s.lab0 = L.discover; s.lab1 = L.exploit; s.labT = smooth((p1 - 0.3) / 0.45);
         if (t >= tl.exploitMove1 && t - tl.exploitMove1 < 0.9) s.pulse = (t - tl.exploitMove1) / 0.9;
       }
       if (t >= tl.validateMove0) {
