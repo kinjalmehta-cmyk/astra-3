@@ -302,7 +302,7 @@
       hidden: true,
       config: {
         colors: HERO_THEME.colors, chipFills: HERO_THEME.chipFills,
-        assets: { check: 'assets/icons/check-circle.svg' }, landscape: { alpha: HERO_THEME.alpha, mask: 'assets/img/landscape-mask.png', glyphs: 'assets/img/landscape-glyphs.json' }
+        assets: { check: 'assets/icons/check-double.svg' }, landscape: { alpha: HERO_THEME.alpha, mask: 'assets/img/landscape-mask.png', glyphs: 'assets/img/landscape-glyphs.json' }
       },
       onStage: function (index, progress, changed) {
         if (changed) { setTab(index); if (dashLive || reduced) applyStage(index, !reduced); }
