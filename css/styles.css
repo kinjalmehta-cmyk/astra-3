@@ -13,9 +13,9 @@
 @font-face { font-family: "Inter"; src: url("../assets/fonts/inter-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "Inter"; src: url("../assets/fonts/inter-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 @font-face { font-family: "DM Sans"; src: url("../assets/fonts/dm-sans-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-/* Season Mix Medium (commercial, licence required): drop the web font files into assets/fonts/ with these names.
-   An installed copy is used too. Until the files exist the headline falls back to Switzer Medium. */
-@font-face { font-family: "Season Mix"; src: local("Season Mix Medium"), local("SeasonMix-Medium"), url("../assets/fonts/season-mix-500.woff2") format("woff2"), url("../assets/fonts/season-mix-500.woff") format("woff"); font-weight: 500; font-style: normal; font-display: swap; }
+/* Season Mix Regular (Displaay, trial build) for the hero headline. Its own family name keeps it
+   off the other display text, which still uses the Switzer Light fallback. */
+@font-face { font-family: "Season Mix Headline"; src: url("../assets/fonts/season-mix-trial-regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url("../assets/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 
 /* ---------- Tokens ---------- */
@@ -253,7 +253,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .badge:hover { background: rgba(255, 255, 255, .16); }
 
 .hero__title {
-  font-family: var(--font-display); font-weight: 500;   /* Season Mix Medium */
+  font-family: "Season Mix Headline", var(--font-display); font-weight: 400;
   font-size: clamp(32px, calc(var(--fw) * 0.03257), 49.5px); line-height: 1.23; letter-spacing: -0.03em;
   max-width: 13.65em;
 }

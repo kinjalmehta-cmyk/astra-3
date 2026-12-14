@@ -52,9 +52,8 @@ content, ready to be replaced.
 
 ## Notes
 
-- The hero headline is set in **Season Mix Medium** (weight 500), a commercial typeface.
-  Add the licensed web font as `assets/fonts/season-mix-500.woff2` (and optionally
-  `season-mix-500.woff`); `css/styles.css` already declares it. Until then the
-  headline falls back to Switzer Medium. Other display text still uses the Switzer
-  Light fallback.
+- The hero headline uses **Season Mix Regular** (Displaay) from the supplied trial
+  files: `assets/fonts/season-mix-trial-regular.woff2`, declared as the "Season Mix
+  Headline" family. Replace it with the licensed web font (same family name) before
+  launch. Other display text still uses the Switzer Light fallback.
 - `prefers-reduced-motion` shows a still frame and disables the intro and reveal motion.
