@@ -17,7 +17,7 @@
       toExploit: 1.6,   // longer, gentler glide into EXPLOIT (hold shortened by the same amount: loop length unchanged)
       attack: 2.4, exploitHold: 0.85,
       toValidate: 1.3, verify: 3.4, validateHold: 0.6,
-      findingStagger: 0.45, findingTravel: 1.4, fixHold: 1.9,
+      findingStagger: 0.45, findingTravel: 1.4, fixHold: 2.6,   // a little longer so the FIX status chips can be read
       reset: 1.4
     },
     colors: {
@@ -70,6 +70,16 @@
       { label: 'SSRF · /webhooks', short: 'SSRF', ok: true }
     ],
     labels: { discover: 'DISCOVER', exploit: 'EXPLOIT', validate: 'VALIDATE', fix: 'FIX' },
+    // FIX stage: the remediation read-out (a URL chip with two staggered steps underneath) and
+    // the faint blinking digits that run behind it. Sizes are in the 1200px reference space.
+    fixStatus: {
+      host: 'APP.NORTHWIND.IO', path: '/AUTH/LOGIN', status: 'FIXED',
+      steps: [{ text: 'PATCH GENERATED', check: false }, { text: 'RETEST PASSED', check: true }],
+      anchor: { u: 0.715, v: 1, dx: 0, dy: -22 },
+      fontSize: 12.5, stepFontSize: 10, letterSpacing: 0.06,
+      fill: 'rgba(1, 12, 22, 0.8)', line: '#3ddc6a', text: '#6dff8f', host_text: '#8fd8a0',
+      ambient: { density: 1 / 2300, min: 60, max: 260, binary: 0.65, green: 0.18 }
+    },
     assets: { check: null },
     reducedMotionTime: null
   };
@@ -170,9 +180,13 @@
     tl.secured = tl.lastArrive + 0.35;
     tl.fixHoldEnd = tl.secured + T.fixHold;
     tl.total = tl.fixHoldEnd + T.reset;
+    // status read-out: URL chip as the first fix lands → PATCH GENERATED → RETEST PASSED ✓ → ✓ FIXED
+    tl.stUrl = tl.fixStart + T.findingTravel;
+    tl.stSteps = [tl.stUrl + 0.7, tl.stUrl + 1.4];
+    tl.stFixed = tl.stUrl + 2.1;
     tl.stageStarts = [0, tl.exploitMove0 + T.toExploit / 2, tl.validateMove0 + T.toValidate / 2, tl.fixStart];
     // Representative still frames (reduced motion, tab clicks)
-    tl.stills = [tl.scanEnd + 0.2, tl.attackEnd + 0.4, tl.verifyEnd, tl.secured + 1];
+    tl.stills = [tl.scanEnd + 0.2, tl.attackEnd + 0.4, tl.verifyEnd, Math.min(tl.stFixed + 0.9, tl.fixHoldEnd - 0.05)];
     return tl;
   }
 
@@ -276,6 +290,7 @@
       });
 
       buildGlyphs();
+      buildAmbient();
       placeTargets();
       buildAtlas();
       render();
@@ -435,6 +450,213 @@
       return k;
     }
 
+    /* ---------- FIX: blinking digits scattered behind the landscape ---------- */
+    var amb = [];
+    function buildAmbient() {
+      var A = cfg.fixStatus.ambient, R = rng(cfg.landscape.seed + 101);
+      amb = [];
+      var x0 = Math.max(0, box.x - box.w * 0.03), x1 = Math.min(W, box.x + box.w * 1.03);
+      var y0 = Math.max(0, box.y - box.h * 0.12), y1 = Math.min(H, box.y + box.h * 1.15);
+      var target = clamp(Math.round((x1 - x0) * (y1 - y0) * A.density), A.min, A.max), tries = 0;
+      while (amb.length < target && tries++ < target * 12) {
+        var x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0), ok = true;
+        for (var i = 0; i < avoidRects.length && ok; i++) {
+          var r = avoidRects[i];
+          if (x > r.x - 18 && x < r.x + r.w + 18 && y > r.y - 14 && y < r.y + r.h + 14) ok = false;
+        }
+        if (!ok) continue;
+        var f = frame(clamp((x - box.x) / box.w, 0, 1));      // keep clear of the landscape itself
+        if (x > box.x && x < box.x + box.w && Math.abs(y - f.y) < Math.abs(f.ky) + 8 * so) continue;
+        var bright = R() < 0.14;
+        amb.push({
+          x: x, y: y, bin: R() < A.binary, seed: (R() * 1e6) | 0,
+          per: 1.4 + R() * 3.6, ph: R() * 10, duty: 0.22 + R() * 0.4,
+          a: bright ? 0.4 + R() * 0.18 : 0.1 + R() * 0.16,
+          s: 0.85 + R() * 0.4, green: R() < A.green
+        });
+      }
+    }
+    function drawAmbient(k) {
+      if (k <= 0.01 || !amb.length) return;
+      var size = cfg.landscape.charSize * gs, fade = 0.14;
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      var lastS = -1;
+      for (var i = 0; i < amb.length; i++) {
+        var d = amb[i], c = (wall + d.ph) / d.per, cyc = Math.floor(c), p = c - cyc;
+        // soft on/off: fade in, hold, fade out, rest (each digit on its own clock)
+        var on = smooth(p / fade) * (1 - smooth((p - d.duty) / fade));
+        if (on <= 0.01) continue;
+        var h = Math.sin((d.seed + cyc * 7919) * 12.9898) * 43758.5453; h -= Math.floor(h);
+        var ch = d.bin ? (h < 0.5 ? '0' : '1') : String((h * 10) | 0);   // new digit every cycle, swapped while dark
+        if (d.s !== lastS) { ctx.font = (size * d.s).toFixed(2) + 'px ' + cfg.fonts.mono; lastS = d.s; }
+        ctx.globalAlpha = d.a * on * k;
+        ctx.fillStyle = d.green ? rgba(colors.fix, 1) : rgba(colors.char, 1);
+        ctx.fillText(ch, d.x, d.y);
+      }
+      ctx.restore();
+    }
+
+    /* ---------- FIX: status read-out chips ---------- */
+    function statusLayout() {
+      var F = cfg.fixStatus, k = cs / 1.148;
+      var fs = F.fontSize * k, sfs = F.stepFontSize * k, mono = cfg.fonts.mono;
+      function measure(text, size) {
+        ctx.font = '400 ' + size.toFixed(2) + 'px ' + mono;
+        return ctx.measureText(text).width + Math.max(0, text.length - 1) * F.letterSpacing * size;
+      }
+      var hostW = measure(F.host, fs), urlW = hostW + measure(F.path, fs);
+      var stW = fs * 2.7 + measure(F.status, fs);                          // gap + check + gap + FIXED
+      var main = { fs: fs, h: fs * 2.4, padX: fs * 0.85, hostW: hostW, urlW: urlW, stW: stW };
+      main.w0 = urlW + main.padX * 2; main.w1 = main.w0 + stW;
+      var a = pt(F.anchor);
+      var totalH = main.h + F.steps.length * (sfs * 2.2 + fs * 0.52);
+      main.x = clamp(a.x, 8, Math.min(W, box.x + box.w) - main.w1 - 6);
+      // preferred spot is just under the fixed area; on tight layouts (where that would sit on the
+      // headline or badge) fall back to above the band, then over it
+      var top = pt({ u: F.anchor.u, v: -1 }).y, mid = pt({ u: F.anchor.u, v: 0 }).y;
+      var cands = [a.y, top - totalH - 10 * so, mid - totalH * 0.35], pick = null;
+      for (var ci = 0; ci < cands.length && pick === null; ci++) {
+        var cy = clamp(cands[ci], 8, H - totalH - 12), hit = false;
+        for (var ri = 0; ri < avoidRects.length && !hit; ri++) {
+          var r = avoidRects[ri];
+          hit = main.x < r.x + r.w + 8 && main.x + main.w1 > r.x - 8 && cy < r.y + r.h + 8 && cy + totalH > r.y - 8;
+        }
+        if (!hit) pick = cy;
+      }
+      main.y = pick === null ? clamp(a.y, 8, H - totalH - 12) : pick;
+      var steps = [], y = main.y + main.h + fs * 0.55, sx0 = main.x + fs * 1.2;
+      F.steps.forEach(function (st) {
+        var h = sfs * 2.2, w = measure(st.text, sfs) + sfs * 0.75 * 2 + (st.check ? sfs * 1.75 : 0);
+        steps.push({ x: sx0, y: y, w: w, h: h, fs: sfs, text: st.text, check: st.check });
+        y += h + fs * 0.5;
+      });
+      return { main: main, steps: steps, rail: main.x + fs * 0.55 };
+    }
+    function spacedText(text, x, y, size) {
+      var ls = cfg.fixStatus.letterSpacing * size;
+      for (var i = 0; i < text.length; i++) { ctx.fillText(text[i], x, y); x += ctx.measureText(text[i]).width + ls; }
+      return x - ls;
+    }
+    function drawCheck(cx, cy, size, p) {              // stroke draws on from left to right
+      if (p <= 0) return;
+      var a = { x: cx - size * 0.42, y: cy + size * 0.02 }, b = { x: cx - size * 0.12, y: cy + size * 0.32 }, c = { x: cx + size * 0.45, y: cy - size * 0.34 };
+      var l1 = Math.hypot(b.x - a.x, b.y - a.y), l2 = Math.hypot(c.x - b.x, c.y - b.y), d = p * (l1 + l2);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y);
+      if (d <= l1) ctx.lineTo(lerp(a.x, b.x, d / l1), lerp(a.y, b.y, d / l1));
+      else { ctx.lineTo(b.x, b.y); var q = (d - l1) / l2; ctx.lineTo(lerp(b.x, c.x, q), lerp(b.y, c.y, q)); }
+      ctx.stroke();
+    }
+    function drawStatusBox(x, y, w, h, appear, glowK) {
+      var F = cfg.fixStatus, line = hex(F.line), G = cfg.glow;
+      ctx.save();
+      ctx.shadowColor = rgba(line, 0.55 * glowK * G); ctx.shadowBlur = 14 * glowK * G;
+      ctx.fillStyle = F.fill; ctx.fillRect(x, y, w, h);
+      ctx.shadowBlur = 6 * glowK * G; ctx.shadowColor = rgba(line, 0.7 * glowK * G);
+      ctx.strokeStyle = rgba(line, 0.55 + 0.45 * appear); ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w) - 1, Math.round(h) - 1);
+      ctx.restore();
+    }
+    function drawFixStatus() {
+      if (t < tl.stUrl - 0.05) return;
+      var F = cfg.fixStatus, L = statusLayout(), m = L.main, G = cfg.glow;
+      var txt = hex(F.text), dimTxt = hex(F.host_text), line = hex(F.line);
+      var out = 1 - smooth(prog(t, tl.fixHoldEnd - 0.15, tl.fixHoldEnd + T_reset() * 0.6));
+      if (out <= 0) return;
+      var lift = (1 - out) * -6 * so;
+      function reveal(t0) {                              // shared entrance: fade, rise, wipe, glow swell
+        var e = easeOut(prog(t, t0, t0 + 0.6));
+        return { e: e, a: smooth(prog(t, t0, t0 + 0.35)) * out, dy: (1 - e) * 6 * so + lift,
+                 glow: 0.55 + 0.75 * Math.sin(PI * clamp(prog(t, t0 + 0.15, t0 + 1.2), 0, 1)) };
+      }
+      ctx.save();
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+
+      // connector rail from the URL chip down to the steps
+      var lastOn = -1;
+      for (var j = 0; j < L.steps.length; j++) if (t >= tl.stSteps[j]) lastOn = j;
+      if (lastOn >= 0) {
+        var sA = L.steps[0], sB = L.steps[lastOn];
+        var grow = easeOut(prog(t, tl.stSteps[lastOn] - 0.05, tl.stSteps[lastOn] + 0.35));
+        var yTop = m.y + m.h + lift, yPrev = lastOn ? L.steps[lastOn - 1].y + L.steps[lastOn - 1].h / 2 : yTop;
+        var yEnd = lerp(yPrev, sB.y + sB.h / 2, grow) + lift;
+        ctx.globalAlpha = 0.85 * out;
+        ctx.strokeStyle = rgba(line, 0.75); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(Math.round(L.rail) + 0.5, yTop); ctx.lineTo(Math.round(L.rail) + 0.5, yEnd); ctx.stroke();
+        for (j = 0; j <= lastOn; j++) {
+          var sj = L.steps[j], tk = easeOut(prog(t, tl.stSteps[j] + 0.1, tl.stSteps[j] + 0.4));
+          if (tk <= 0) continue;
+          var ty = Math.round(sj.y + sj.h / 2 + lift) + 0.5;
+          ctx.beginPath(); ctx.moveTo(L.rail, ty); ctx.lineTo(lerp(L.rail, sj.x, tk), ty); ctx.stroke();
+        }
+      }
+
+      // main URL chip (widens smoothly when the FIXED status arrives)
+      var r0 = reveal(tl.stUrl), fixedK = easeOut(prog(t, tl.stFixed, tl.stFixed + 0.5));
+      if (r0.a > 0.01) {
+        var flash = Math.sin(PI * clamp(prog(t, tl.stFixed + 0.1, tl.stFixed + 1.1), 0, 1));
+        var mw = lerp(m.w0, m.w1, fixedK), my = m.y + r0.dy;
+        ctx.globalAlpha = r0.a;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(m.x - 20, my - 20, mw * r0.e + 40, m.h + 40); ctx.clip();
+        drawStatusBox(m.x, my, mw, m.h, r0.e, r0.glow + 0.6 * flash);
+        ctx.restore();
+        // text is uncovered just behind the wipe, with a small cursor block at the front
+        var front = m.x + m.padX + (m.urlW + m.padX) * clamp((r0.e - 0.08) / 0.85, 0, 1);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(m.x, my, front - m.x, m.h); ctx.clip();
+        ctx.font = '400 ' + m.fs.toFixed(2) + 'px ' + cfg.fonts.mono;
+        ctx.shadowColor = rgba(txt, 0.6 * G); ctx.shadowBlur = 6 * G;
+        ctx.fillStyle = rgba(dimTxt, 1);
+        var tx = spacedText(F.host, m.x + m.padX, my + m.h / 2 + 0.5, m.fs);
+        ctx.fillStyle = rgba(txt, 1);
+        spacedText(F.path, tx + F.letterSpacing * m.fs, my + m.h / 2 + 0.5, m.fs);
+        ctx.restore();
+        var cur = 1 - smooth(prog(t, tl.stUrl + 0.5, tl.stUrl + 0.8));
+        if (cur > 0.01) { ctx.globalAlpha = r0.a * cur; ctx.fillStyle = rgba(txt, 0.9); ctx.fillRect(front + 1, my + m.h * 0.28, m.fs * 0.55, m.h * 0.44); ctx.globalAlpha = r0.a; }
+        // ✓ FIXED
+        if (fixedK > 0) {
+          var sxp = m.x + m.padX + m.urlW + m.fs * 1.1, cy = my + m.h / 2;
+          ctx.save();
+          ctx.shadowColor = rgba(txt, 0.8 * G); ctx.shadowBlur = 8 * G;
+          ctx.strokeStyle = rgba(txt, 1); ctx.lineWidth = Math.max(1.4, m.fs * 0.13); ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
+          drawCheck(sxp + m.fs * 0.45, cy, m.fs * 0.95, easeOut(prog(t, tl.stFixed + 0.15, tl.stFixed + 0.5)));
+          ctx.globalAlpha = r0.a * smooth(prog(t, tl.stFixed + 0.3, tl.stFixed + 0.65));
+          ctx.font = '400 ' + m.fs.toFixed(2) + 'px ' + cfg.fonts.mono; ctx.fillStyle = rgba(txt, 1);
+          spacedText(F.status, sxp + m.fs * 1.6 + (1 - fixedK) * 4, cy + 0.5, m.fs);
+          ctx.restore();
+        }
+      }
+
+      // steps: PATCH GENERATED, RETEST PASSED ✓
+      for (j = 0; j < L.steps.length; j++) {
+        var st = L.steps[j], rv2 = reveal(tl.stSteps[j]);
+        if (rv2.a <= 0.01) continue;
+        var sy2 = st.y + rv2.dy, sx2 = st.x + (1 - rv2.e) * -6 * so;
+        ctx.globalAlpha = rv2.a;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(sx2 - 20, sy2 - 20, st.w * rv2.e + 40, st.h + 40); ctx.clip();
+        drawStatusBox(sx2, sy2, st.w, st.h, rv2.e, rv2.glow * 0.85);
+        ctx.restore();
+        ctx.save();
+        ctx.beginPath(); ctx.rect(sx2, sy2, (st.w) * clamp((rv2.e - 0.1) / 0.8, 0, 1), st.h); ctx.clip();
+        ctx.font = '400 ' + st.fs.toFixed(2) + 'px ' + cfg.fonts.mono;
+        ctx.shadowColor = rgba(txt, 0.55 * G); ctx.shadowBlur = 5 * G;
+        ctx.fillStyle = rgba(txt, 1);
+        var ex3 = spacedText(st.text, sx2 + st.fs * 0.75, sy2 + st.h / 2 + 0.5, st.fs);
+        ctx.restore();
+        if (st.check) {
+          ctx.save();
+          ctx.shadowColor = rgba(txt, 0.8 * G); ctx.shadowBlur = 7 * G;
+          ctx.strokeStyle = rgba(txt, 1); ctx.lineWidth = Math.max(1.2, st.fs * 0.13); ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
+          drawCheck(ex3 + st.fs * 1.05, sy2 + st.h / 2, st.fs * 0.9, easeOut(prog(t, tl.stSteps[j] + 0.45, tl.stSteps[j] + 0.8)));
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
+    function T_reset() { return cfg.timeline.reset; }
+
     function buildAtlas() {
       var size = cfg.landscape.charSize * gs;
       cellPx = Math.ceil(size * dpr * 1.5);
@@ -583,6 +805,9 @@
         ctx.fillStyle = rgba(colors.validate, 0.05 * zoneAlpha * grow);
         ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
       }
+
+      /* ---- fix: live-system digits blinking behind the landscape ---- */
+      drawAmbient(smooth(prog(t, tl.fixStart - 0.2, tl.fixStart + 1.2)) * (1 - smooth(prog(t, tl.fixHoldEnd, tl.total - 0.1))));
 
       /* ---- glyph base pass ---- */
       var size = cfg.landscape.charSize * gs, half = size * 0.75, cp = cellPx;
@@ -749,7 +974,7 @@
         var from = rowsPos[valid[k]].icon, to = fixPts[k];
         var ctrl = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - (50 * so + Math.abs(to.x - from.x) * 0.22) };
         if (t < arr3) {
-          var pp = easeInOut(prog(t, dep, arr3));
+          var pp = easeInOutSine(prog(t, dep, arr3));
           var col = mix(colors.validate, colors.fix, smooth(pp));
           var sq = Math.max(4, 6 * so);
           ctx.save();
@@ -766,11 +991,12 @@
           ctx.restore();
         } else if (resetK > 0) {
           var since3 = t - arr3, mw = Math.max(10, 14 * so), mh = Math.max(7, 9 * so);
-          var blinkOn = since3 > 0.35 || Math.floor(since3 / 0.07) % 2 === 0;
-          ctx.save(); ctx.globalAlpha = resetK;
-          if (blinkOn) {
-            ctx.shadowColor = rgba(colors.fix, 0.9); ctx.shadowBlur = 10 * G;
-            ctx.fillStyle = rgba(colors.fix, 0.28); ctx.fillRect(to.x - mw / 2, to.y - mh / 2, mw, mh);
+          // lands with a soft flash that settles, instead of a hard strobe
+          var land = smooth(since3 / 0.25), flashK = Math.exp(-since3 * 4) * land;
+          ctx.save(); ctx.globalAlpha = resetK * land;
+          {
+            ctx.shadowColor = rgba(colors.fix, 0.9); ctx.shadowBlur = (10 + 10 * flashK) * G;
+            ctx.fillStyle = rgba(colors.fix, 0.28 + 0.35 * flashK); ctx.fillRect(to.x - mw / 2, to.y - mh / 2, mw, mh);
             ctx.shadowBlur = 0;
             ctx.strokeStyle = rgba(colors.fix, 1); ctx.lineWidth = 1;
             ctx.strokeRect(Math.round(to.x - mw / 2) + 0.5, Math.round(to.y - mh / 2) + 0.5, Math.round(mw), Math.round(mh));
@@ -802,6 +1028,9 @@
 
       /* ---- agent chip ---- */
       drawChip(chip);
+
+      /* ---- fix: status read-out ---- */
+      drawFixStatus();
 
       /* ---- stage callback ---- */
       emitStage();
@@ -911,12 +1140,12 @@
       }
       if (t >= tl.chipFollow0) {
         var p3 = prog(t, tl.chipFollow0, tl.chipFollow1);
-        move(pVal, pFix, p3, 40 * so);
+        move(pVal, pFix, p3, 40 * so, easeInOutSine);
         s.from = 'validate'; s.to = 'validate'; s.mixT = 0;
         s.m0 = mVal; s.m1 = mVal; s.lab0 = L.validate; s.lab1 = L.validate; s.labT = 0;
       }
       if (t >= tl.secured) {
-        var p4 = prog(t, tl.secured, tl.secured + 0.3);
+        var p4 = prog(t, tl.secured, tl.secured + 0.5);
         s.from = 'validate'; s.to = 'fix'; s.mixT = smooth(p4);
         s.m0 = mVal; s.m1 = mFix; s.lab0 = L.validate; s.lab1 = L.fix; s.labT = smooth(p4);
         if (t - tl.secured < 0.9) s.pulse = (t - tl.secured) / 0.9;
