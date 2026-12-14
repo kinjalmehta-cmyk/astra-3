@@ -36,6 +36,8 @@
     // Chip metrics in the 1200px reference space (desktop renders at 32px tall)
     chip: { height: 22, radius: 2.75, fontSize: 9.6, letterSpacing: 0.3, padX: 11, marker: 5.5, markerGap: 4.1 },
     landscape: {
+      // sparkle: a few digits along the path glow brighter and breathe slowly, each on its own clock
+      sparkle: 0.045, sparkleGlow: 1,
       charSize: 7.4, cell: 6.3, rows: 22, alpha: 0.62, flicker: 0.0035, breathe: 1, avoidDim: 0.18,
       // Curves fitted to the reference landscape artwork (1200 × 340 reference space)
       center: [[0, 83], [0.04, 66.5], [0.08, 58], [0.12, 51], [0.16, 49], [0.2, 46], [0.24, 48.5], [0.28, 54], [0.32, 74], [0.36, 100], [0.4, 125], [0.44, 148], [0.48, 167.5], [0.52, 190], [0.56, 213], [0.6, 233.5], [0.64, 230], [0.72, 227], [0.8, 227], [0.88, 219], [0.96, 212], [1, 210]],
@@ -657,10 +659,17 @@
     }
     function T_reset() { return cfg.timeline.reset; }
 
+    var halo = null, spk = null;
     function buildAtlas() {
       var size = cfg.landscape.charSize * gs;
       cellPx = Math.ceil(size * dpr * 1.5);
       var list = [colors.char].concat(CH.map(function (k) { return colors[k]; }));
+      // soft halo sprite used behind the sparkling digits
+      var hs = Math.ceil(cellPx * 2.8);
+      halo = document.createElement('canvas'); halo.width = halo.height = hs;
+      var hc = halo.getContext('2d'), hg = hc.createRadialGradient(hs / 2, hs / 2, 0, hs / 2, hs / 2, hs / 2);
+      hg.addColorStop(0, rgba(colors.char, 0.55)); hg.addColorStop(0.35, rgba(colors.char, 0.18)); hg.addColorStop(1, rgba(colors.char, 0));
+      hc.fillStyle = hg; hc.fillRect(0, 0, hs, hs);
       atlas = document.createElement('canvas');
       atlas.width = cellPx * 4; atlas.height = cellPx * list.length;
       var a = atlas.getContext('2d');
@@ -845,6 +854,33 @@
           ctx.globalCompositeOperation = 'source-over';
         }
       }
+      /* ---- sparkling digits: a few glyphs along the path glow brighter ---- */
+      var SP = cfg.landscape.sparkle;
+      if (SP > 0 && halo && !revealing) {
+        if (!spk || spk.n !== N) {                       // stable pick per layout (hash of index)
+          spk = { n: N, idx: [], ph: [], sp: [] };
+          for (i = 0; i < N; i++) {
+            var hh = Math.sin(i * 78.233 + 1.7) * 43758.5453; hh -= Math.floor(hh);
+            if (hh < SP) { spk.idx.push(i); spk.ph.push(hh / SP * 6.283 * 7); spk.sp.push(0.6 + (hh / SP) * 0.9); }
+          }
+        }
+        var hw = halo.width / dpr, SG = cfg.landscape.sparkleGlow * G;
+        ctx.globalCompositeOperation = 'lighter';
+        for (k = 0; k < spk.idx.length; k++) {
+          i = spk.idx[k];
+          var pulse = 0.55 + 0.45 * Math.sin(wt * spk.sp[k] + spk.ph[k]);
+          var yy3 = gy[i] + (bAmp ? bAmp * Math.sin(wt * 0.9 + gu[i] * 7.5 + gv[i] * 0.6) : 0);
+          var ka = Math.min(1, ga[i] / Math.max(0.01, cfg.landscape.alpha));   // respects dimming near text
+          ctx.globalAlpha = Math.min(1, 1.0 * pulse * ka * SG);
+          ctx.drawImage(halo, gx[i] - hw / 2, yy3 - hw / 2, hw, hw);
+          ctx.globalAlpha = Math.min(1, (0.6 + 0.4 * pulse) * ka);
+          ctx.drawImage(atlas, (gc[i] + 2 * gf[i]) * cp, 0, cp, cp, gx[i] - drawn / 2, yy3 - drawn / 2, drawn, drawn);
+          ctx.drawImage(atlas, (gc[i] + 2 * gf[i]) * cp, 0, cp, cp, gx[i] - drawn / 2, yy3 - drawn / 2, drawn, drawn);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+      }
+
       /* ---- glyph tint pass (additive) ---- */
       ctx.globalCompositeOperation = 'lighter';
       for (k = 0; k < CH.length; k++) {
