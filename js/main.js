@@ -201,18 +201,18 @@
       css(spot, { l: f.l - u.l, r: f.r - u.l, t: f.t - u.t, b: f.b - u.t });
 
       var roomRight = doc.documentElement.clientWidth - sr.left - u.r;        // page space right of the dashboard
-      var over = Math.max(0, Math.min(138, roomRight - 24));                 // how far the popup may hang outside (as in the design)
-      var cw = Math.min(320, u.w - 24), cx = u.r + over - cw, side = false;
+      var over = Math.max(0, Math.min(117, roomRight - 24));                 // how far the popup hangs past the dashboard (as in the design)
+      var cw = Math.min(308, u.w - 24), cx = u.r + over - cw, side = false;
       if (u.w >= 760) {                                                      // beside the metric if the arrow keeps a readable length
         if (cx < f.r + 48) { cw = 290; cx = u.r + over - cw; }
         side = cx >= f.r + 48;
-        if (!side) cw = Math.min(320, u.w - 24);
+        if (!side) cw = Math.min(308, u.w - 24);
       }
       card.style.width = cw + 'px';
       var ch = card.offsetHeight;
       var s, e, d;
       if (side) {                                                            // popup to the right, arrow points left
-        var cy = m.t + 10 * k;
+        var cy = m.t + 11;
         var ay = Math.min(Math.max((f.t + f.b) / 2, cy + 18), cy + ch - 18);
         s = { x: cx, y: ay }; e = { x: f.r + 7, y: (f.t + f.b) / 2 };
         var mx = (s.x + e.x) / 2;
